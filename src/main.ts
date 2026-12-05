@@ -10,7 +10,7 @@ import {
 import { add as addToShelf, setDropActive } from "./shelf";
 
 type Recent = { media: Media; title: string; thumb: string };
-type Tab = "play" | "shelf";
+type Tab = "now" | "play" | "shelf";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = $<HTMLInputElement>("url");
@@ -65,6 +65,7 @@ function setTab(tab: Tab) {
     b.classList.toggle("on", b.dataset.tab === tab);
     b.setAttribute("aria-selected", String(b.dataset.tab === tab));
   });
+  $("pane-now").hidden = tab !== "now";
   $("pane-play").hidden = tab !== "play";
   $("pane-shelf").hidden = tab !== "shelf";
   // Rak otomatis disematkan; Putar kembali ke perilaku popup biasa.
@@ -75,6 +76,50 @@ function setTab(tab: Tab) {
 document.querySelectorAll<HTMLButtonElement>(".tab").forEach((b) =>
   b.addEventListener("click", () => setTab(b.dataset.tab as Tab)),
 );
+
+// ---------- sedang diputar ----------
+
+type NowPlaying = { title: string; artist: string; album: string | null; art: string | null; player: string };
+
+function showNow(np: NowPlaying | null) {
+  $("tab-now").hidden = !np;
+  if (!np) return;
+  $("np-title").textContent = np.title;
+  $("np-artist").textContent = np.artist;
+  $("np-player").textContent = np.player;
+  const art = $<HTMLImageElement>("np-art");
+  art.hidden = !np.art;
+  if (np.art) art.src = np.art;
+}
+
+// Popup yang muncul sendiri karena ada lagu baru menutup sendiri, kecuali pengguna mulai memakainya.
+let closeTimer: number | undefined;
+function armAutoClose(ms: number) {
+  window.clearTimeout(closeTimer);
+  closeTimer = window.setTimeout(() => void closeWindow(), ms);
+}
+function cancelAutoClose() {
+  window.clearTimeout(closeTimer);
+  closeTimer = undefined;
+}
+
+async function initNow() {
+  if (!inTauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  const { listen } = await import("@tauri-apps/api/event");
+
+  showNow(await invoke<NowPlaying | null>("now_playing"));
+  await listen<NowPlaying | null>("now-playing", (e) => showNow(e.payload));
+
+  if (await invoke<boolean>("take_auto")) {
+    setTab("now");
+    armAutoClose(7000);
+    card.addEventListener("pointerenter", cancelAutoClose);
+    card.addEventListener("pointerleave", () => armAutoClose(2500));
+    window.addEventListener("keydown", cancelAutoClose, { once: true });
+    window.addEventListener("pointerdown", cancelAutoClose, { once: true });
+  }
+}
 
 // ---------- putar ----------
 
@@ -179,4 +224,5 @@ if (inTauri) {
 }
 
 renderRecent();
+void initNow();
 input.focus();

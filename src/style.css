@@ -101,6 +101,15 @@ body { padding: 10px; }
 .recent i.yt { background: #ff453a; }
 .recent i.sp { background: #1ed760; }
 
+/* sedang diputar */
+.np { display: flex; align-items: center; gap: 14px; padding: 4px 2px 6px; }
+.np img { width: 72px; height: 72px; flex: none; border-radius: 12px; object-fit: cover; background: var(--field); }
+.np img[hidden] { display: none; }
+.np-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.np-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-artist { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-player { color: var(--muted); font-size: 11px; text-transform: capitalize; }
+
 /* rak */
 .drop {
   min-height: 150px; max-height: 240px; display: flex; flex-direction: column;

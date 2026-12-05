@@ -28,7 +28,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com https://*.scdn.co https://*.spotifycdn.com; frame-src https://imifun.imitech.id https://open.spotify.com; connect-src 'self' ipc: http://ipc.localhost https://www.youtube.com https://open.spotify.com"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; frame-src https://imifun.imitech.id https://open.spotify.com; connect-src 'self' ipc: http://ipc.localhost https://www.youtube.com https://open.spotify.com"
     }
   },
   "bundle": {

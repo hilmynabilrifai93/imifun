@@ -19,6 +19,9 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-drag = "2"
 tauri-plugin-opener = "2"
+nowhear = "0.5"
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
 
 # Ukuran dan RAM sekecil mungkin.
 [profile.release]

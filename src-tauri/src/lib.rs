@@ -3,13 +3,16 @@
 //! Hemat RAM: jendela (webview) hanya ada saat popup terbuka. Begitu hilang fokus atau
 //! ditutup, webview dihancurkan, jadi saat idle yang hidup hanya proses tray kecil ini.
 
+mod nowplaying;
+
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, PhysicalPosition, RunEvent, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, RunEvent, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -27,6 +30,12 @@ static PINNED: AtomicBool = AtomicBool::new(false);
 /// Penanda satu kali jalan ImiFun. Rak file disimpan per sesi ini, bukan selamanya.
 static SESSION: AtomicU64 = AtomicU64::new(0);
 
+/// Popup dibuka otomatis oleh lagu baru (bukan oleh pengguna). Dibaca sekali oleh UI.
+static AUTO: AtomicBool = AtomicBool::new(false);
+
+/// Notifikasi lagu aktif. Bisa dimatikan dari menu tray (disimpan sebagai file penanda).
+static NOTIFY: AtomicBool = AtomicBool::new(true);
+
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -42,6 +51,16 @@ fn set_pinned(pinned: bool) {
 #[tauri::command]
 fn session_id() -> u64 {
     SESSION.load(Ordering::Relaxed)
+}
+
+#[tauri::command]
+fn take_auto() -> bool {
+    AUTO.swap(false, Ordering::Relaxed)
+}
+
+#[tauri::command]
+fn now_playing() -> Option<nowplaying::NowPlaying> {
+    nowplaying::current()
 }
 
 fn hotkey() -> Shortcut {
@@ -65,19 +84,39 @@ fn place_top(w: &WebviewWindow) {
 }
 
 /// Buka popup: fokuskan kalau sudah ada, kalau belum buat dari konfigurasi.
-fn open(app: &AppHandle) {
+/// `focus = false` untuk notifikasi otomatis: tidak boleh mencuri fokus keyboard.
+fn open_with(app: &AppHandle, focus: bool) {
     if let Some(w) = app.get_webview_window(WINDOW) {
-        let _ = w.set_focus();
+        if focus {
+            let _ = w.set_focus();
+        }
         return;
     }
     if let Some(cfg) = app.config().app.windows.first() {
         if let Ok(builder) = WebviewWindowBuilder::from_config(app, cfg) {
-            if let Ok(w) = builder.build() {
+            if let Ok(w) = builder.focused(focus).build() {
                 place_top(&w);
                 let _ = w.show();
-                let _ = w.set_focus();
+                if focus {
+                    let _ = w.set_focus();
+                }
             }
         }
+    }
+}
+
+fn open(app: &AppHandle) {
+    open_with(app, true);
+}
+
+/// Lagu baru terdeteksi: kalau popup sedang terbuka, segarkan isinya; kalau tidak dan
+/// notifikasi aktif, munculkan seperti notifikasi.
+fn on_new_track(app: &AppHandle) {
+    if app.get_webview_window(WINDOW).is_some() {
+        let _ = app.emit("now-playing", nowplaying::current());
+    } else if NOTIFY.load(Ordering::Relaxed) {
+        AUTO.store(true, Ordering::Relaxed);
+        open_with(app, false);
     }
 }
 
@@ -103,6 +142,11 @@ fn init_autostart(app: &AppHandle) {
     let _ = std::fs::write(marker, b"1");
 }
 
+/// File penanda "notifikasi lagu dimatikan" di folder konfigurasi app.
+fn notify_marker(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("notify-off"))
+}
+
 pub fn run() {
     SESSION.store(now_ms(), Ordering::Relaxed);
 
@@ -122,7 +166,12 @@ pub fn run() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![set_pinned, session_id])
+        .invoke_handler(tauri::generate_handler![
+            set_pinned,
+            session_id,
+            take_auto,
+            now_playing
+        ])
         .setup(|app| {
             // macOS: tanpa ikon di Dock, hanya menu bar.
             #[cfg(target_os = "macos")]
@@ -130,6 +179,10 @@ pub fn run() {
 
             app.global_shortcut().register(hotkey())?;
             init_autostart(app.handle());
+
+            let notify_on = !notify_marker(app.handle()).is_some_and(|m| m.exists());
+            NOTIFY.store(notify_on, Ordering::Relaxed);
+            nowplaying::start(app.handle().clone(), on_new_track);
 
             let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
             let open_item = MenuItem::with_id(app, "open", "Buka", true, None::<&str>)?;
@@ -141,10 +194,22 @@ pub fn run() {
                 autostart_on,
                 None::<&str>,
             )?;
+            let notify_item = CheckMenuItem::with_id(
+                app,
+                "notify",
+                "Notifikasi lagu",
+                true,
+                notify_on,
+                None::<&str>,
+            )?;
             let quit_item = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_item, &autostart_item, &quit_item])?;
+            let menu = Menu::with_items(
+                app,
+                &[&open_item, &notify_item, &autostart_item, &quit_item],
+            )?;
 
             let autostart_check = autostart_item.clone();
+            let notify_check = notify_item.clone();
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().expect("ikon aplikasi hilang").clone())
                 .tooltip("ImiFun")
@@ -157,6 +222,21 @@ pub fn run() {
                         let now_on = manager.is_enabled().unwrap_or(false);
                         let _ = if now_on { manager.disable() } else { manager.enable() };
                         let _ = autostart_check.set_checked(manager.is_enabled().unwrap_or(false));
+                    }
+                    "notify" => {
+                        let on = !NOTIFY.load(Ordering::Relaxed);
+                        NOTIFY.store(on, Ordering::Relaxed);
+                        let _ = notify_check.set_checked(on);
+                        if let Some(marker) = notify_marker(app) {
+                            if on {
+                                let _ = std::fs::remove_file(marker);
+                            } else {
+                                if let Some(dir) = marker.parent() {
+                                    let _ = std::fs::create_dir_all(dir);
+                                }
+                                let _ = std::fs::write(marker, b"1");
+                            }
+                        }
                     }
                     "quit" => app.exit(0),
                     _ => {}
