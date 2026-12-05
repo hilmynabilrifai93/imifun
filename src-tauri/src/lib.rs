@@ -139,6 +139,10 @@ fn watch_focus(app: AppHandle, seq: u64, expect_focus: bool) {
                     lost = 0;
                 }
                 Some(false) => {
+                    // Windows kadang menolak fokus pertama saat jendela baru dibuat: minta lagi.
+                    if expect_focus && !seen_focus && now_ms().saturating_sub(started) < 1500 {
+                        let _ = w.set_focus();
+                    }
                     if seen_focus {
                         lost += 1;
                         if lost >= 2 {
