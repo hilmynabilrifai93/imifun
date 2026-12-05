@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ImiFun player</title>
+<style>
+  html, body, iframe { margin: 0; width: 100%; height: 100%; border: 0; background: #000; overflow: hidden; }
+</style>
+</head>
+<body>
+<script>
+  // Dipakai app ImiFun: YouTube menolak embed dari origin tauri://, jadi diputar lewat halaman https ini.
+  var v = new URLSearchParams(location.search).get("v") || "";
+  if (/^[\w-]{11}$/.test(v)) {
+    var f = document.createElement("iframe");
+    f.src = "https://www.youtube-nocookie.com/embed/" + v + "?autoplay=1&playsinline=1&rel=0";
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    document.body.appendChild(f);
+  }
+</script>
+</body>
+</html>

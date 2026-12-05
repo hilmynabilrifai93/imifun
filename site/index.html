@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImiFun</title>
+<meta name="description" content="Popup ringan untuk preview YouTube dan Spotify, plus rak file sementara. Windows, macOS, Linux.">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg:#0b0f1a; --card:#121829; --line:#222b44; --fg:#eef1f8; --muted:#8c97b3; --accent:#0a84ff; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 72px 24px 48px; }
+  img.logo { width: 72px; height: 72px; border-radius: 16px; }
+  h1 { font-size: 44px; line-height: 1.1; margin: 20px 0 12px; letter-spacing: -0.02em; }
+  .lead { color: var(--muted); font-size: 19px; max-width: 34em; }
+  .tabs { display: flex; gap: 6px; margin: 40px 0 12px; }
+  .tab { border: 1px solid var(--line); background: transparent; color: var(--muted); padding: 7px 16px;
+         border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; }
+  .tab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .cmd { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line);
+         border-radius: 12px; padding: 14px 16px; }
+  .cmd code { flex: 1; font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-x: auto; white-space: nowrap; }
+  .cmd button { border: 0; border-radius: 8px; padding: 6px 12px; background: var(--line); color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; }
+  .alt { margin-top: 14px; color: var(--muted); font-size: 14px; }
+  .alt a { color: var(--accent); }
+  ul.feat { list-style: none; padding: 0; margin-top: 56px; display: grid; gap: 14px; }
+  ul.feat li { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  ul.feat b { display: block; margin-bottom: 2px; }
+  ul.feat span { color: var(--muted); font-size: 15px; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 13px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="icon.png" alt="ImiFun">
+  <h1>ImiFun</h1>
+  <p class="lead">Popup kecil di tray untuk preview lagu YouTube dan Spotify, plus rak file sementara. Tekan <b>Ctrl+Shift+Space</b>, tempel link, selesai.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-os="win">Windows</button>
+    <button class="tab" data-os="mac">macOS</button>
+    <button class="tab" data-os="linux">Linux</button>
+  </div>
+  <div class="cmd"><code id="cmd"></code><button id="copy">Salin</button></div>
+  <p class="alt">Atau unduh langsung dari <a href="https://github.com/hilmynabilrifai93/imifun/releases/latest">GitHub Releases</a>.</p>
+
+  <ul class="feat">
+    <li><b>Ringan</b><span>Saat popup tertutup tidak ada jendela yang hidup, hanya ikon kecil di tray.</span></li>
+    <li><b>YouTube dan Spotify</b><span>Tempel link, langsung putar. Riwayat terakhir tersimpan.</span></li>
+    <li><b>Rak file</b><span>Taruh file sementara di popup, seret keluar ke aplikasi lain saat dibutuhkan.</span></li>
+    <li><b>Jalan sendiri</b><span>Otomatis aktif saat komputer menyala. Bisa dimatikan dari menu tray.</span></li>
+  </ul>
+
+  <footer>© 2026 Imitech · <a href="https://github.com/hilmynabilrifai93/imifun">Kode sumber</a></footer>
+</main>
+<script>
+  var CMD = {
+    win: "irm https://imifun.imitech.id/install.ps1 | iex",
+    mac: "curl -fsSL https://imifun.imitech.id/install.sh | sh",
+    linux: "curl -fsSL https://imifun.imitech.id/install.sh | sh"
+  };
+  var cmd = document.getElementById("cmd"), tabs = document.querySelectorAll(".tab");
+  function pick(os) {
+    cmd.textContent = CMD[os];
+    tabs.forEach(function (t) { t.classList.toggle("on", t.dataset.os === os); });
+  }
+  tabs.forEach(function (t) { t.addEventListener("click", function () { pick(t.dataset.os); }); });
+  var ua = navigator.userAgent;
+  pick(/Mac/.test(ua) ? "mac" : /Linux|X11/.test(ua) && !/Android/.test(ua) ? "linux" : "win");
+  document.getElementById("copy").addEventListener("click", function (e) {
+    navigator.clipboard.writeText(cmd.textContent);
+    e.target.textContent = "Tersalin";
+    setTimeout(function () { e.target.textContent = "Salin"; }, 1500);
+  });
+</script>
+</body>
+</html>

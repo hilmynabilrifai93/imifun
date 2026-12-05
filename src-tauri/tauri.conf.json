@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ImiFun",
+  "version": "0.1.0",
+  "identifier": "id.imitech.imifun",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "ImiFun",
+        "width": 420,
+        "height": 440,
+        "center": true,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com https://*.scdn.co https://*.spotifycdn.com; frame-src https://imifun.imitech.id https://open.spotify.com; connect-src 'self' ipc: http://ipc.localhost https://www.youtube.com https://open.spotify.com"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "Imitech",
+    "copyright": "© 2026 Imitech",
+    "category": "Music",
+    "shortDescription": "Popup ringan untuk preview musik dan rak file sementara",
+    "longDescription": "ImiFun adalah popup ringan ala macOS: preview lagu YouTube dan Spotify, plus rak file sementara. Tersedia di Windows, macOS, dan Linux."
+  }
+}

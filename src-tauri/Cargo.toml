@@ -1,0 +1,29 @@
+[package]
+name = "imifun"
+version = "0.1.0"
+description = "Popup ringan ala macOS untuk preview musik dan hiburan"
+authors = ["Imitech"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "imifun_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-drag = "2"
+tauri-plugin-opener = "2"
+
+# Ukuran dan RAM sekecil mungkin.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ImiFun</title>
+  </head>
+  <body>
+    <main class="card">
+      <header class="bar" data-tauri-drag-region>
+        <nav class="tabs" role="tablist">
+          <button role="tab" class="tab on" data-tab="play">Putar</button>
+          <button role="tab" class="tab" data-tab="shelf">Rak</button>
+        </nav>
+        <button class="x" id="close" title="Esc" aria-label="Tutup">×</button>
+      </header>
+
+      <section class="pane" id="pane-play">
+        <input id="url" type="text" spellcheck="false" autocomplete="off" placeholder="Link YouTube atau Spotify" />
+
+        <div class="stage" id="stage" hidden>
+          <iframe
+            id="player"
+            title="Preview"
+            allow="autoplay; encrypted-media; picture-in-picture; clipboard-write"
+            referrerpolicy="strict-origin-when-cross-origin"
+          ></iframe>
+          <p class="title" id="title"></p>
+        </div>
+
+        <ul class="recent" id="recent"></ul>
+      </section>
+
+      <section class="pane" id="pane-shelf" hidden>
+        <div class="drop empty" id="drop">
+          <p class="hint">Taruh file di sini</p>
+          <ul class="files" id="files"></ul>
+        </div>
+        <button class="clear" id="clear" hidden>Kosongkan</button>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
