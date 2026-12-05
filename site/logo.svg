@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 100" width="280" height="100" role="img" aria-label="imifun">
+  <style>.ch path,.ch circle{fill:none}.ch{stroke:#f3eee3;stroke-width:12;stroke-linecap:round;stroke-linejoin:round}.o{fill:#d9541e!important;stroke:none}.f{stroke:#d9541e;stroke-width:3;stroke-linejoin:round;fill:#d9541e!important}</style>
+    <g class="ch" style="--y:2px;--r:-6deg"><path d="M14 40V80"/><circle class="o" cx="14" cy="19" r="6.5"/></g>
+    <g class="ch" style="--y:-2px;--r:4deg"><path d="M40 40V80M40 55C40 45 46 40 54 40C62 40 68 45 68 55V80M68 55C68 45 74 40 82 40C90 40 96 45 96 55V80"/></g>
+    <g class="ch" style="--y:2px;--r:-5deg"><path d="M122 40V80"/><path class="o f" d="M116.5 13.5L128.5 20L116.5 26.5Z"/></g>
+    <g class="ch" style="--y:-3px;--r:6deg"><path d="M152 80V30C152 20 158 14 168 14M140 40H166"/></g>
+    <g class="ch" style="--y:2px;--r:-4deg"><path d="M186 40V62C186 74 192 80 200 80C208 80 214 74 214 62M214 40V80"/></g>
+    <g class="ch" style="--y:-2px;--r:5deg"><path d="M236 40V80M236 55C236 45 242 40 250 40C258 40 264 45 264 55V80"/></g>
+</svg>

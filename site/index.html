@@ -3,58 +3,191 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ImiFun</title>
-<meta name="description" content="Popup ringan untuk preview YouTube dan Spotify, plus rak file sementara. Windows, macOS, Linux.">
-<link rel="icon" href="icon.png">
+<title>imifun</title>
+<meta name="description" content="Popup kecil di tray untuk preview lagu YouTube dan Spotify, plus rak file sementara. Windows, macOS, Linux.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" type="image/svg+xml" href="mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#0b0f1a; --card:#121829; --line:#222b44; --fg:#eef1f8; --muted:#8c97b3; --accent:#0a84ff; }
+  :root {
+    --bg: #111111; --surface: #1c1b1a; --ink: #f3eee3; --muted: #a8a399;
+    --accent: #d9541e; --line: rgba(243, 238, 227, 0.12);
+    --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
   * { box-sizing: border-box; margin: 0; }
-  body { background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 72px 24px 48px; }
-  img.logo { width: 72px; height: 72px; border-radius: 16px; }
-  h1 { font-size: 44px; line-height: 1.1; margin: 20px 0 12px; letter-spacing: -0.02em; }
-  .lead { color: var(--muted); font-size: 19px; max-width: 34em; }
-  .tabs { display: flex; gap: 6px; margin: 40px 0 12px; }
-  .tab { border: 1px solid var(--line); background: transparent; color: var(--muted); padding: 7px 16px;
-         border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; }
-  .tab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .cmd { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line);
-         border-radius: 12px; padding: 14px 16px; }
-  .cmd code { flex: 1; font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-x: auto; white-space: nowrap; }
-  .cmd button { border: 0; border-radius: 8px; padding: 6px 12px; background: var(--line); color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; }
-  .alt { margin-top: 14px; color: var(--muted); font-size: 14px; }
-  .alt a { color: var(--accent); }
-  ul.feat { list-style: none; padding: 0; margin-top: 56px; display: grid; gap: 14px; }
-  ul.feat li { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
-  ul.feat b { display: block; margin-bottom: 2px; }
-  ul.feat span { color: var(--muted); font-size: 15px; }
-  footer { margin-top: 56px; color: var(--muted); font-size: 13px; }
-  footer a { color: inherit; }
+  html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+  body { background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+  /* nav */
+  .nav { position: sticky; top: 0; z-index: 10; background: rgba(17, 17, 17, 0.92); border-bottom: 1px solid var(--line); backdrop-filter: blur(10px); }
+  .nav .wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 72px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { height: 26px; width: auto; display: block; }
+  .wm { height: 34px; width: auto; display: block; margin-left: 4px; padding-left: 14px; border-left: 1px solid var(--line); box-sizing: content-box; overflow: visible; }
+  .wm .ch { fill: none; stroke: var(--ink); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round;
+            transform-box: fill-box; transform-origin: 50% 100%; transform: translateY(var(--y)) rotate(var(--r)); }
+  .wm .o { fill: var(--accent); stroke: none; }
+  .wm .f { stroke: var(--accent); stroke-width: 3; }
+  @keyframes hop { 0%, 100% { translate: 0 0; } 40% { translate: 0 -6px; } }
+  .brand:hover .ch { animation: hop .45s ease; }
+  .brand:hover .ch:nth-child(2) { animation-delay: .04s; } .brand:hover .ch:nth-child(3) { animation-delay: .08s; }
+  .brand:hover .ch:nth-child(4) { animation-delay: .12s; } .brand:hover .ch:nth-child(5) { animation-delay: .16s; }
+  .brand:hover .ch:nth-child(6) { animation-delay: .20s; }
+  @media (prefers-reduced-motion: reduce) { .brand:hover .ch { animation: none; } }
+  .links { display: flex; gap: 28px; font-weight: 500; font-size: 15px; color: var(--muted); }
+  .links a:hover { color: var(--ink); }
+  .nav .end { justify-self: end; }
+
+  /* tombol pill */
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 22px; border-radius: 999px;
+         font: 500 15px/1 var(--font); border: 0; cursor: pointer; background: var(--surface); color: var(--ink); }
+  .btn.primary { background: var(--ink); color: var(--bg); }
+  .btn.sm { height: 36px; padding: 0 16px; font-size: 14px; border: 1px solid var(--line); background: transparent; }
+  .btn:hover { filter: brightness(1.12); }
+
+  /* hero */
+  .hero { position: relative; text-align: center; padding: 104px 0 72px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: 0; z-index: -1;
+    background: radial-gradient(circle at 1px 1px, rgba(243, 238, 227, 0.16) 1px, transparent 0) 0 0 / 24px 24px;
+    -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 35%, #000 20%, transparent 100%);
+            mask-image: radial-gradient(ellipse 60% 70% at 50% 35%, #000 20%, transparent 100%); }
+  h1 { font-weight: 500; font-size: clamp(40px, 6.4vw, 76px); line-height: 1.04; letter-spacing: -0.04em; max-width: 14em; margin: 0 auto; }
+  h1 span { background: linear-gradient(180deg, var(--ink) 30%, #8f8a80); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--muted); font-size: 19px; max-width: 30em; margin: 22px auto 0; }
+  .cta { display: flex; gap: 10px; justify-content: center; margin-top: 34px; flex-wrap: wrap; }
+
+  .shots { display: grid; grid-template-columns: repeat(2, minmax(0, 400px)); gap: 28px; justify-content: center; margin-top: 72px; text-align: left; }
+  .shot figcaption { font-weight: 500; font-size: 18px; letter-spacing: -0.01em; margin-bottom: 12px; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--line); }
+
+  /* section */
+  section.s { padding: 96px 0; }
+  section.s.alt { background: var(--surface); }
+  .rule { width: 36px; height: 2px; background: var(--accent); margin-bottom: 18px; }
+  h2 { font-weight: 500; font-size: clamp(32px, 4.4vw, 52px); line-height: 1.08; letter-spacing: -0.035em; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 44px; }
+  .card { background: var(--bg); border: 1px solid var(--line); border-radius: 20px; padding: 28px 30px; min-height: 280px;
+          display: flex; flex-direction: column; justify-content: space-between; }
+  .card small { color: var(--accent); font-size: 14px; font-weight: 500; }
+  .card > div { min-height: 132px; }
+  .card h3 { font-weight: 500; font-size: 28px; line-height: 1.15; letter-spacing: -0.03em; margin-bottom: 8px; }
+  .card p { color: var(--muted); font-size: 15px; }
+
+  /* pasang */
+  .tabs { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 999px; margin-top: 36px; }
+  .tab { border: 0; background: transparent; color: var(--muted); font: 600 13px/1 var(--font); padding: 10px 16px; border-radius: 999px; cursor: pointer; }
+  .tab.on { background: var(--ink); color: var(--bg); }
+  .cmd { display: flex; align-items: center; gap: 14px; margin-top: 14px; max-width: 760px; background: var(--bg);
+         border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 14px 22px; }
+  .cmd code { flex: 1; font: 15px/1.5 var(--mono); overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .meta { margin-top: 16px; color: var(--muted); font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+  .meta a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+  .meta a:hover { color: var(--ink); }
+  #ver[hidden] { display: none; }
+
+  /* footer */
+  footer { border-top: 1px solid var(--line); padding: 28px 0; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  footer .l { display: flex; align-items: center; gap: 18px; }
+  footer img { height: 20px; width: auto; display: block; }
+  footer .r { display: flex; gap: 22px; }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 860px) {
+    .links { display: none; }
+    .nav .wrap { grid-template-columns: 1fr auto; }
+    .hero { padding: 64px 0 48px; }
+    .sub { font-size: 17px; }
+    .shots { grid-template-columns: minmax(0, 400px); margin-top: 48px; }
+    .cards { grid-template-columns: 1fr; }
+    .card { min-height: 190px; }
+    section.s { padding: 64px 0; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <img class="logo" src="icon.png" alt="ImiFun">
-  <h1>ImiFun</h1>
-  <p class="lead">Popup kecil di tray untuk preview lagu YouTube dan Spotify, plus rak file sementara. Tekan <b>Ctrl+Shift+Space</b>, tempel link, selesai.</p>
 
-  <div class="tabs" role="tablist">
-    <button class="tab on" data-os="win">Windows</button>
-    <button class="tab" data-os="mac">macOS</button>
-    <button class="tab" data-os="linux">Linux</button>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="imifun">
+      <img src="imitech-logo-light.png" alt="Imitech" width="707" height="176">
+      <svg class="wm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 100" role="img" aria-label="imifun">
+    <g class="ch" style="--y:2px;--r:-6deg"><path d="M14 40V80"/><circle class="o" cx="14" cy="19" r="6.5"/></g>
+    <g class="ch" style="--y:-2px;--r:4deg"><path d="M40 40V80M40 55C40 45 46 40 54 40C62 40 68 45 68 55V80M68 55C68 45 74 40 82 40C90 40 96 45 96 55V80"/></g>
+    <g class="ch" style="--y:2px;--r:-5deg"><path d="M122 40V80"/><path class="o f" d="M116.5 13.5L128.5 20L116.5 26.5Z"/></g>
+    <g class="ch" style="--y:-3px;--r:6deg"><path d="M152 80V30C152 20 158 14 168 14M140 40H166"/></g>
+    <g class="ch" style="--y:2px;--r:-4deg"><path d="M186 40V62C186 74 192 80 200 80C208 80 214 74 214 62M214 40V80"/></g>
+    <g class="ch" style="--y:-2px;--r:5deg"><path d="M236 40V80M236 55C236 45 242 40 250 40C258 40 264 45 264 55V80"/></g>
+      </svg>
+    </a>
+    <nav class="links" aria-label="Menu">
+      <a href="#fitur">Fitur</a>
+      <a href="#pasang">Pasang</a>
+    </nav>
+    <div class="end"><a class="btn sm" href="https://github.com/hilmynabilrifai93/imifun" rel="noopener">GitHub</a></div>
   </div>
-  <div class="cmd"><code id="cmd"></code><button id="copy">Salin</button></div>
-  <p class="alt">Atau unduh langsung dari <a href="https://github.com/hilmynabilrifai93/imifun/releases/latest">GitHub Releases</a>.</p>
+</header>
 
-  <ul class="feat">
-    <li><b>Ringan</b><span>Saat popup tertutup tidak ada jendela yang hidup, hanya ikon kecil di tray.</span></li>
-    <li><b>YouTube dan Spotify</b><span>Tempel link, langsung putar. Riwayat terakhir tersimpan.</span></li>
-    <li><b>Rak file</b><span>Taruh file sementara di popup, seret keluar ke aplikasi lain saat dibutuhkan.</span></li>
-    <li><b>Jalan sendiri</b><span>Otomatis aktif saat komputer menyala. Bisa dimatikan dari menu tray.</span></li>
-  </ul>
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <h1>Preview lagu dan <span>rak file sementara</span></h1>
+      <p class="sub">Popup kecil di tray untuk memutar link YouTube atau Spotify, dan menyimpan file sebentar sebelum dipindah ke aplikasi lain.</p>
+      <div class="cta">
+        <a class="btn primary" href="#pasang">Pasang imifun</a>
+        <a class="btn" href="https://github.com/hilmynabilrifai93/imifun" rel="noopener">Kode sumber</a>
+      </div>
 
-  <footer>© 2026 Imitech · <a href="https://github.com/hilmynabilrifai93/imifun">Kode sumber</a></footer>
+      <div class="shots">
+        <figure class="shot"><figcaption>Putar</figcaption><img src="putar.png" alt="Tab Putar dengan lagu Spotify dan riwayat" width="538" height="575"></figure>
+        <figure class="shot"><figcaption>Rak</figcaption><img src="rak.png" alt="Tab Rak berisi daftar file" width="538" height="575"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="s alt" id="fitur">
+    <div class="wrap">
+      <div class="rule"></div>
+      <h2>Fitur</h2>
+      <div class="cards">
+        <article class="card"><small>01</small><div><h3>Putar</h3><p>Tempel link YouTube atau Spotify, langsung diputar. Lima yang terakhir tersimpan.</p></div></article>
+        <article class="card"><small>02</small><div><h3>Rak file</h3><p>Taruh file di popup, seret lagi saat dibutuhkan. Isinya hilang saat imifun dijalankan ulang.</p></div></article>
+        <article class="card"><small>03</small><div><h3>Ringan</h3><p>Menyala bersama laptop. Saat popup tertutup, yang hidup hanya ikon kecil di tray.</p></div></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="s" id="pasang">
+    <div class="wrap">
+      <div class="rule"></div>
+      <h2>Pasang</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab on" data-os="win">Windows</button>
+        <button class="tab" data-os="mac">macOS</button>
+        <button class="tab" data-os="linux">Linux</button>
+      </div>
+      <div class="cmd"><code id="cmd"></code><button class="btn sm" id="copy">Salin</button></div>
+      <p class="meta">
+        <span id="ver" hidden>Versi terbaru <a id="verlink" href="https://github.com/hilmynabilrifai93/imifun/releases/latest"></a></span>
+        <a href="https://github.com/hilmynabilrifai93/imifun/releases/latest" rel="noopener">Unduh manual</a>
+      </p>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <div class="l"><a href="https://imitech.id"><img src="imitech-logo-light.png" alt="Imitech" width="707" height="176"></a><span>© 2026 Imitech</span></div>
+    <div class="r"><a href="https://imitech.id">imitech.id</a><a href="https://github.com/hilmynabilrifai93/imifun" rel="noopener">GitHub</a></div>
+  </div>
+</footer>
+
 <script>
   var CMD = {
     win: "irm https://imifun.imitech.id/install.ps1 | iex",
@@ -69,11 +202,23 @@
   tabs.forEach(function (t) { t.addEventListener("click", function () { pick(t.dataset.os); }); });
   var ua = navigator.userAgent;
   pick(/Mac/.test(ua) ? "mac" : /Linux|X11/.test(ua) && !/Android/.test(ua) ? "linux" : "win");
+
   document.getElementById("copy").addEventListener("click", function (e) {
     navigator.clipboard.writeText(cmd.textContent);
     e.target.textContent = "Tersalin";
     setTimeout(function () { e.target.textContent = "Salin"; }, 1500);
   });
+
+  // Tampilkan versi terbaru kalau rilis sudah ada.
+  fetch("https://api.github.com/repos/hilmynabilrifai93/imifun/releases/latest")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.tag_name) return;
+      var a = document.getElementById("verlink");
+      a.textContent = j.tag_name; a.href = j.html_url;
+      document.getElementById("ver").hidden = false;
+    })
+    .catch(function () {});
 </script>
 </body>
 </html>
