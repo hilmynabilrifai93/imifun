@@ -5,18 +5,31 @@ $ErrorActionPreference = 'Stop'
 
 $repo = 'hilmynabilrifai93/imifun'
 
+# Cari versi terbaru lewat redirect github.com/.../releases/latest (bukan API, jadi tidak kena batas permintaan).
 try {
-    $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'imifun-installer' }
+    $page = Invoke-WebRequest "https://github.com/$repo/releases/latest" -UseBasicParsing -Headers @{ 'User-Agent' = 'imifun-installer' }
+    $final = if ($page.BaseResponse.ResponseUri) { $page.BaseResponse.ResponseUri.AbsoluteUri } else { $page.BaseResponse.RequestMessage.RequestUri.AbsoluteUri }
 } catch {
-    throw 'Tidak bisa membaca rilis terbaru (apakah sudah ada rilis?)'
+    throw 'Tidak bisa menghubungi GitHub. Cek koneksi internet.'
+}
+$tag = ($final -split '/')[-1]
+if ($tag -notmatch '^v\d') { throw 'Belum ada rilis di GitHub.' }
+$ver = $tag.TrimStart('v')
+
+$name = "ImiFun_${ver}_x64-setup.exe"
+$url = "https://github.com/$repo/releases/download/$tag/$name"
+$file = Join-Path $env:TEMP $name
+
+Write-Host "Mengunduh imifun $tag..."
+try {
+    Invoke-WebRequest $url -OutFile $file -UseBasicParsing
+} catch {
+    throw "Gagal mengunduh $name"
 }
 
-$asset = $rel.assets | Where-Object { $_.name -like '*_x64-setup.exe' } | Select-Object -First 1
-if (-not $asset) { throw 'File installer Windows tidak ada di rilis' }
-
-$file = Join-Path $env:TEMP $asset.name
-Write-Host 'Mengunduh ImiFun...'
-Invoke-WebRequest $asset.browser_download_url -OutFile $file -UseBasicParsing
+# Tutup yang sedang berjalan supaya bisa ditimpa.
+Get-Process imifun -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Milliseconds 500
 
 Write-Host 'Memasang...'
 Start-Process $file -ArgumentList '/S' -Wait
@@ -24,4 +37,4 @@ Remove-Item $file -Force
 
 $exe = Join-Path $env:LOCALAPPDATA 'ImiFun\imifun.exe'
 if (Test-Path $exe) { Start-Process $exe }
-Write-Host 'Selesai. Tekan Ctrl+Shift+Space untuk membuka popup.'
+Write-Host "Selesai. imifun $tag terpasang. Tekan Ctrl+Shift+Space untuk membuka popup."

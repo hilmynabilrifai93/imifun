@@ -4,16 +4,18 @@
 set -eu
 
 REPO="hilmynabilrifai93/imifun"
-API="https://api.github.com/repos/$REPO/releases/latest"
 
 die() { printf 'Gagal: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 have curl || die "curl tidak ditemukan"
 
-json=$(curl -fsSL "$API") || die "tidak bisa membaca rilis terbaru (apakah sudah ada rilis?)"
-urls=$(printf '%s' "$json" | grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"/\1/')
-pick() { printf '%s\n' "$urls" | grep -E "$1" | head -n 1 || true; }
+# Versi terbaru lewat redirect github.com/.../releases/latest (bukan API, jadi tidak kena batas permintaan).
+final=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") || die "tidak bisa menghubungi GitHub"
+tag=${final##*/}
+case "$tag" in v[0-9]*) ;; *) die "belum ada rilis di GitHub" ;; esac
+ver=${tag#v}
+base="https://github.com/$REPO/releases/download/$tag"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -24,14 +26,13 @@ arch=$(uname -m)
 case "$os" in
   Darwin)
     case "$arch" in
-      arm64) pat='aarch64\.dmg$' ;;
-      x86_64) pat='x64\.dmg$' ;;
+      arm64) dmg="ImiFun_${ver}_aarch64.dmg" ;;
+      x86_64) dmg="ImiFun_${ver}_x64.dmg" ;;
       *) die "arsitektur $arch belum didukung" ;;
     esac
-    url=$(pick "$pat")
-    [ -n "$url" ] || die "file .dmg untuk $arch tidak ada di rilis"
-    echo "Mengunduh ImiFun..."
-    curl -fL --progress-bar "$url" -o "$tmp/imifun.dmg"
+    echo "Mengunduh imifun $tag..."
+    curl -fL --progress-bar "$base/$dmg" -o "$tmp/imifun.dmg" || die "gagal mengunduh $dmg"
+    pkill -x imifun 2>/dev/null || true
     mkdir "$tmp/mnt"
     hdiutil attach -nobrowse -readonly -quiet -mountpoint "$tmp/mnt" "$tmp/imifun.dmg"
     rm -rf /Applications/ImiFun.app
@@ -46,23 +47,17 @@ case "$os" in
       *) die "arsitektur $arch belum didukung" ;;
     esac
     if have dpkg && have apt-get; then
-      url=$(pick '_amd64\.deb$')
-      [ -n "$url" ] || die "file .deb tidak ada di rilis"
-      echo "Mengunduh ImiFun (.deb)..."
-      curl -fL --progress-bar "$url" -o "$tmp/imifun.deb"
+      echo "Mengunduh imifun $tag (.deb)..."
+      curl -fL --progress-bar "$base/ImiFun_${ver}_amd64.deb" -o "$tmp/imifun.deb" || die "gagal mengunduh .deb"
       sudo apt-get install -y "$tmp/imifun.deb"
     elif have rpm && { have dnf || have zypper; }; then
-      url=$(pick '\.x86_64\.rpm$')
-      [ -n "$url" ] || die "file .rpm tidak ada di rilis"
-      echo "Mengunduh ImiFun (.rpm)..."
-      curl -fL --progress-bar "$url" -o "$tmp/imifun.rpm"
+      echo "Mengunduh imifun $tag (.rpm)..."
+      curl -fL --progress-bar "$base/ImiFun-${ver}-1.x86_64.rpm" -o "$tmp/imifun.rpm" || die "gagal mengunduh .rpm"
       if have dnf; then sudo dnf install -y "$tmp/imifun.rpm"; else sudo zypper --non-interactive install --allow-unsigned-rpm "$tmp/imifun.rpm"; fi
     else
-      url=$(pick '\.AppImage$')
-      [ -n "$url" ] || die "file .AppImage tidak ada di rilis"
-      echo "Mengunduh ImiFun (AppImage)..."
+      echo "Mengunduh imifun $tag (AppImage)..."
       mkdir -p "$HOME/.local/bin"
-      curl -fL --progress-bar "$url" -o "$HOME/.local/bin/imifun"
+      curl -fL --progress-bar "$base/ImiFun_${ver}_amd64.AppImage" -o "$HOME/.local/bin/imifun" || die "gagal mengunduh AppImage"
       chmod +x "$HOME/.local/bin/imifun"
       echo "Terpasang di ~/.local/bin/imifun (pastikan folder itu ada di PATH)"
     fi
