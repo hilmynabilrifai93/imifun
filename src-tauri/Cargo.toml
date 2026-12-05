@@ -1,6 +1,6 @@
 [package]
 name = "imifun"
-version = "0.1.0"
+version = "0.1.1"
 description = "Popup ringan ala macOS untuk preview musik dan hiburan"
 authors = ["Imitech"]
 license = "MIT"
