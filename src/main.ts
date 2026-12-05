@@ -41,6 +41,23 @@ async function setPinned(on: boolean) {
   await invoke("set_pinned", { pinned: on });
 }
 
+// Tinggi window mengikuti isi kartu (lebar tetap), tumbuh ke bawah dari posisi atas.
+const WIDTH = 420;
+const card = document.querySelector<HTMLElement>(".card")!;
+if (inTauri) {
+  void import("@tauri-apps/api/window").then(({ getCurrentWindow, LogicalSize }) => {
+    const win = getCurrentWindow();
+    let last = 0;
+    new ResizeObserver(() => {
+      const h = Math.ceil(card.getBoundingClientRect().height) + 20; // + padding body
+      if (h !== last) {
+        last = h;
+        void win.setSize(new LogicalSize(WIDTH, h));
+      }
+    }).observe(card);
+  });
+}
+
 // ---------- tab ----------
 
 function setTab(tab: Tab) {

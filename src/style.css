@@ -21,7 +21,6 @@
 * { box-sizing: border-box; margin: 0; }
 
 html, body {
-  height: 100%;
   background: transparent;
   overflow: hidden;
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -33,7 +32,6 @@ html, body {
 body { padding: 10px; }
 
 .card {
-  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -43,7 +41,15 @@ body { padding: 10px; }
   border: 1px solid var(--line);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+  animation: drop-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+
+/* Muncul dari atas seperti notifikasi. */
+@keyframes drop-in {
+  from { opacity: 0; transform: translateY(-18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
 
 .bar { display: flex; align-items: center; justify-content: space-between; }
 .tabs { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--field); }
@@ -69,7 +75,7 @@ body { padding: 10px; }
 #url:focus { border-color: var(--accent); }
 #url.bad { border-color: #ff453a; }
 
-.pane { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+.pane { display: flex; flex-direction: column; gap: 10px; }
 .pane[hidden] { display: none; }
 
 .stage { display: flex; flex-direction: column; gap: 6px; }
@@ -82,7 +88,8 @@ body { padding: 10px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-.recent { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+.recent { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; }
+.recent:empty { display: none; }
 .recent li {
   display: flex; align-items: center; gap: 10px;
   padding: 4px; border-radius: 8px; cursor: pointer;
@@ -96,7 +103,7 @@ body { padding: 10px; }
 
 /* rak */
 .drop {
-  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  min-height: 150px; max-height: 240px; display: flex; flex-direction: column;
   border: 1.5px dashed var(--line); border-radius: 12px; padding: 6px; overflow: auto;
 }
 .drop.over { border-color: var(--accent); background: var(--field); }

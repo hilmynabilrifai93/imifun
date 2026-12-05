@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, RunEvent, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Manager, PhysicalPosition, RunEvent, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -48,6 +48,22 @@ fn hotkey() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
 }
 
+/// Taruh popup di tengah atas layar utama, seperti notifikasi.
+fn place_top(w: &WebviewWindow) {
+    let Ok(Some(monitor)) = w.primary_monitor() else {
+        return;
+    };
+    let Ok(size) = w.outer_size() else {
+        return;
+    };
+    let scale = monitor.scale_factor();
+    // macOS: lewati menu bar; lainnya cukup sedikit jarak dari tepi atas.
+    let top = if cfg!(target_os = "macos") { 40.0 } else { 12.0 };
+    let x = monitor.position().x + (monitor.size().width as i32 - size.width as i32) / 2;
+    let y = monitor.position().y + (top * scale) as i32;
+    let _ = w.set_position(PhysicalPosition::new(x, y));
+}
+
 /// Buka popup: fokuskan kalau sudah ada, kalau belum buat dari konfigurasi.
 fn open(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(WINDOW) {
@@ -57,6 +73,8 @@ fn open(app: &AppHandle) {
     if let Some(cfg) = app.config().app.windows.first() {
         if let Ok(builder) = WebviewWindowBuilder::from_config(app, cfg) {
             if let Ok(w) = builder.build() {
+                place_top(&w);
+                let _ = w.show();
                 let _ = w.set_focus();
             }
         }

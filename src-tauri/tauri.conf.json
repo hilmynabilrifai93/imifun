@@ -17,15 +17,14 @@
         "create": false,
         "title": "ImiFun",
         "width": 420,
-        "height": 440,
-        "center": true,
+        "height": 160,
         "resizable": false,
         "decorations": false,
         "transparent": true,
         "shadow": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "visible": true
+        "visible": false
       }
     ],
     "security": {
