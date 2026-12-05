@@ -167,11 +167,6 @@ async function play(media: Media) {
   saveRecent({ media, title: meta.title, thumb: meta.thumb || fallbackThumb(media) });
 }
 
-function stop() {
-  player.src = "about:blank";
-  stage.hidden = true;
-}
-
 function submit() {
   const media = parseMedia(input.value);
   if (media) void play(media);
@@ -194,18 +189,6 @@ window.addEventListener("keydown", (e) => {
 });
 
 if (inTauri) {
-  // Window kehilangan fokus = popup disembunyikan: hentikan suara (kecuali disematkan).
-  // Fokus ke dalam iframe player tidak memicu ini, hanya perpindahan antar window OS.
-  void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
-    getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-      if (focused) {
-        if (!pinned) input.focus();
-      } else if (!pinned) {
-        stop();
-      }
-    }),
-  );
-
   // File yang di-drop ke popup masuk rak.
   void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
     getCurrentWebview().onDragDropEvent((event) => {

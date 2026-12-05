@@ -23,6 +23,9 @@ nowhear = "0.5"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging"] }
+
 # Ukuran dan RAM sekecil mungkin.
 [profile.release]
 opt-level = "s"

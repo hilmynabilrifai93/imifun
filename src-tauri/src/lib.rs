@@ -5,8 +5,10 @@
 
 mod nowplaying;
 
+use std::io::Write;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::OnceLock;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
@@ -35,6 +37,20 @@ static AUTO: AtomicBool = AtomicBool::new(false);
 
 /// Notifikasi lagu aktif. Bisa dimatikan dari menu tray (disimpan sebagai file penanda).
 static NOTIFY: AtomicBool = AtomicBool::new(true);
+
+/// Nomor pembukaan popup; pengawas fokus lama berhenti kalau popup baru sudah dibuka.
+static OPEN_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Log kecil di folder konfigurasi (imifun.log) untuk melacak masalah popup.
+static LOG: OnceLock<std::path::PathBuf> = OnceLock::new();
+
+fn log(msg: &str) {
+    if let Some(path) = LOG.get() {
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(f, "{} {}", now_ms(), msg);
+        }
+    }
+}
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -83,6 +99,65 @@ fn place_top(w: &WebviewWindow) {
     let _ = w.set_position(PhysicalPosition::new(x, y));
 }
 
+/// Apakah popup sedang menjadi jendela aktif di sistem?
+/// Windows: bandingkan dengan jendela foreground; peristiwa fokus dari webview di sana
+/// bisa palsu (fokus berpindah ke child webview), jadi tidak dipakai.
+#[cfg(windows)]
+fn is_foreground(w: &WebviewWindow) -> Option<bool> {
+    let hwnd = w.hwnd().ok()?;
+    let fg = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+    Some(fg as isize == hwnd.0 as isize)
+}
+
+#[cfg(not(windows))]
+fn is_foreground(w: &WebviewWindow) -> Option<bool> {
+    w.is_focused().ok()
+}
+
+/// Tutup popup begitu fokus pindah ke aplikasi lain (kecuali disematkan).
+/// `expect_focus`: popup dibuka pengguna, jadi harus mendapat fokus dalam 4 detik.
+fn watch_focus(app: AppHandle, seq: u64, expect_focus: bool) {
+    std::thread::spawn(move || {
+        let started = now_ms();
+        let mut seen_focus = false;
+        let mut lost = 0u8;
+        loop {
+            std::thread::sleep(Duration::from_millis(200));
+            if OPEN_SEQ.load(Ordering::Relaxed) != seq {
+                break;
+            }
+            let Some(w) = app.get_webview_window(WINDOW) else {
+                break;
+            };
+            if PINNED.load(Ordering::Relaxed) {
+                lost = 0;
+                continue;
+            }
+            match is_foreground(&w) {
+                Some(true) => {
+                    seen_focus = true;
+                    lost = 0;
+                }
+                Some(false) => {
+                    if seen_focus {
+                        lost += 1;
+                        if lost >= 2 {
+                            log("tutup: fokus pindah");
+                            let _ = w.destroy();
+                            break;
+                        }
+                    } else if expect_focus && now_ms().saturating_sub(started) > 4000 {
+                        log("tutup: tidak pernah mendapat fokus");
+                        let _ = w.destroy();
+                        break;
+                    }
+                }
+                None => {}
+            }
+        }
+    });
+}
+
 /// Buka popup: fokuskan kalau sudah ada, kalau belum buat dari konfigurasi.
 /// `focus = false` untuk notifikasi otomatis: tidak boleh mencuri fokus keyboard.
 fn open_with(app: &AppHandle, focus: bool) {
@@ -92,16 +167,29 @@ fn open_with(app: &AppHandle, focus: bool) {
         }
         return;
     }
-    if let Some(cfg) = app.config().app.windows.first() {
-        if let Ok(builder) = WebviewWindowBuilder::from_config(app, cfg) {
-            if let Ok(w) = builder.focused(focus).build() {
-                place_top(&w);
-                let _ = w.show();
-                if focus {
-                    let _ = w.set_focus();
-                }
-            }
+    let Some(cfg) = app.config().app.windows.first() else {
+        log("buka: konfigurasi jendela tidak ada");
+        return;
+    };
+    let builder = match WebviewWindowBuilder::from_config(app, cfg) {
+        Ok(b) => b,
+        Err(e) => {
+            log(&format!("buka: from_config gagal: {e}"));
+            return;
         }
+    };
+    match builder.focused(focus).build() {
+        Ok(w) => {
+            log(&format!("buka: jendela dibuat (focus={focus})"));
+            place_top(&w);
+            let _ = w.show();
+            if focus {
+                let _ = w.set_focus();
+            }
+            let seq = OPEN_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+            watch_focus(app.clone(), seq, focus);
+        }
+        Err(e) => log(&format!("buka: build gagal: {e}")),
     }
 }
 
@@ -176,6 +264,16 @@ pub fn run() {
             // macOS: tanpa ikon di Dock, hanya menu bar.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+            if let Ok(dir) = app.path().app_config_dir() {
+                let _ = std::fs::create_dir_all(&dir);
+                let path = dir.join("imifun.log");
+                if std::fs::metadata(&path).map(|m| m.len() > 100_000).unwrap_or(false) {
+                    let _ = std::fs::remove_file(&path);
+                }
+                let _ = LOG.set(path);
+            }
+            log("mulai");
 
             app.global_shortcut().register(hotkey())?;
             init_autostart(app.handle());
@@ -260,12 +358,10 @@ pub fn run() {
 
             Ok(())
         })
-        .on_window_event(|window, event| match event {
-            // Popup: tertutup saat kehilangan fokus, kecuali disematkan.
-            WindowEvent::Focused(false) if !PINNED.load(Ordering::Relaxed) => {
-                let _ = window.destroy();
-            }
+        .on_window_event(|_window, event| match event {
+            WindowEvent::Focused(f) => log(&format!("peristiwa fokus: {f}")),
             WindowEvent::Destroyed => {
+                log("jendela dihancurkan");
                 LAST_CLOSE.store(now_ms(), Ordering::Relaxed);
                 PINNED.store(false, Ordering::Relaxed);
             }
